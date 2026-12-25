@@ -1,3 +1,4 @@
+import { DEFAULT_READING_CONTEXT, type ReadingContextSettings } from "./reading-context";
 import {
 	Plugin,
 	PluginSettingTab,
@@ -148,7 +149,7 @@ interface AiDefaults {
 	primaryProviderId: string | null;
 }
 
-interface ThirdMindReaderSettings {
+interface ThirdMindReaderSettings extends ReadingContextSettings {
 	tmrMode: "obsidian" | "3c";
 	tmrTheme: "light" | "dark";
 	/** Per-book memory, keyed by vault path. `Partial` because a PDF's entry has
@@ -294,6 +295,7 @@ const DEFAULT_SETTINGS: ThirdMindReaderSettings = {
 	readerAdjacentPages: "muted",
 	translucent3c: true,
 	annotationsExpanded: false,
+	...DEFAULT_READING_CONTEXT,
 };
 
 /** Bounds of the reader text-size override. Wider than Obsidian's own slider at
@@ -6602,6 +6604,10 @@ class TmrSettingTab extends PluginSettingTab {
 			case "streaming":
 			case "deferAiToDesktop":
 			case "translucent3c":
+			case "includeDocumentText":
+			case "learnerProfilePath":
+			case "readingListFolder":
+			case "maxDocumentChars":
 				return settings[key];
 			default: return undefined;
 		}
@@ -6636,7 +6642,17 @@ class TmrSettingTab extends PluginSettingTab {
 			case "streaming":
 			case "deferAiToDesktop":
 			case "translucent3c":
+			case "includeDocumentText":
 				settings[key] = value === true;
+				break;
+			case "learnerProfilePath":
+			case "readingListFolder":
+				settings[key] = typeof value === "string" ? value : "";
+				break;
+			case "maxDocumentChars":
+				settings.maxDocumentChars = typeof value === "number" && value > 0
+					? value
+					: DEFAULT_READING_CONTEXT.maxDocumentChars;
 				break;
 			default: return;
 		}
@@ -6717,6 +6733,34 @@ class TmrSettingTab extends PluginSettingTab {
 								+ "provider is reachable, whether or not this is on.",
 							visible: Platform.isMobile,
 							control: { type: "toggle", key: "deferAiToDesktop" },
+						},
+					],
+				},
+				{
+					type: "group",
+					heading: "Reading context",
+					items: [
+						{
+							name: "Send the document text",
+							desc: "Include the open PDF's text with every question, not just the selected "
+								+ "passage. Long documents are cut to whole pages around the selection.",
+							control: { type: "toggle", key: "includeDocumentText" },
+						},
+						{
+							name: "Document text budget",
+							desc: "Maximum characters of document text per question (about four per token).",
+							control: { type: "number", key: "maxDocumentChars", min: 1000 },
+						},
+						{
+							name: "Learner profile",
+							desc: "A note describing you (background, how you like to learn), sent with every question.",
+							control: { type: "file", key: "learnerProfilePath", placeholder: "Profile.md", filter: (f) => f.extension === "md" },
+						},
+						{
+							name: "Reading list folder",
+							desc: "Notes in this folder with a status property are listed with their status "
+								+ "(and week, if set), so answers know what you have read.",
+							control: { type: "folder", key: "readingListFolder", placeholder: "Reading" },
 						},
 					],
 				},

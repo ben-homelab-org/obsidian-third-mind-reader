@@ -12,6 +12,7 @@
  *  gloss", never to a broken PDF.
  */
 
+import { extractPdfPages, type PdfTextSource } from "./reading-context";
 import { App, Component, Notice, Platform, TAbstractFile, TFile, View, loadPdfJs, setIcon, setTooltip } from "obsidian";
 import {
 	ANCHOR_PREFIX_LEN,
@@ -81,7 +82,7 @@ interface PdfViewerChild {
 }
 
 /** The pdf.js document calls the outline needs. */
-interface PdfDocument {
+interface PdfDocument extends PdfTextSource {
 	getOutline(): Promise<PdfOutlineItem[] | null>;
 	getDestination(id: string): Promise<unknown[] | null>;
 	getPageIndex(ref: unknown): Promise<number>;
@@ -612,6 +613,7 @@ export class PdfGlossController extends Component {
 			jumpToSource: (idx, closePanel) => this.jumpToHighlight(idx, closePanel),
 			buildAiSystemPrompt: (saved) =>
 				buildGlossSystemPrompt(this.settings(), this.child.file?.basename ?? "this document", saved),
+			documentPages: () => this.documentPages(),
 			persistTab: (tab) => {
 				const path = this.child.file?.path;
 				if (!path) return;
@@ -972,6 +974,17 @@ export class PdfGlossController extends Component {
 	}
 
 	// ── Persist ─────────────────────────────────────────────────────────────
+
+	private pageText: { path: string; pages: Promise<string[]> } | null = null;
+
+	/** The open PDF's text, extracted once per file on first use. */
+	private documentPages(): Promise<string[]> {
+		const doc = this.child.pdfViewer.pdfViewer?.pdfDocument;
+		const path = this.child.file?.path;
+		if (!doc || !path) return Promise.reject(new Error("PDF is not loaded yet"));
+		if (this.pageText?.path !== path) this.pageText = { path, pages: extractPdfPages(doc) };
+		return this.pageText.pages;
+	}
 
 	private companionDoc(): TFile | null {
 		const file = this.child.file;

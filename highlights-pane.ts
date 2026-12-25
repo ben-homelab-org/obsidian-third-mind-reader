@@ -14,6 +14,7 @@
  *  can import it without an esbuild circular-import hazard around runtime
  *  `const` values — same reason gloss.ts and pdf-gloss.ts stand alone. */
 
+import { buildReadingContext, type ReadingContextSettings } from "./reading-context";
 import {
 	App,
 	Component,
@@ -163,7 +164,7 @@ export function buildGlossSystemPrompt(
 
 /** The slice of plugin settings the pane reads. Extends the gloss floaters'
  *  slice (3C mode/theme + the AI master switch) with the AI-exchange knobs. */
-export interface HighlightsPaneSettings extends GlossHostSettings {
+export interface HighlightsPaneSettings extends GlossHostSettings, ReadingContextSettings {
 	aiProviders: AiProvider[];
 	aiDefaults: { primaryProviderId: string | null };
 	streaming: boolean;
@@ -250,6 +251,9 @@ export interface HighlightsPaneHost {
 	jumpToSource(idx: number, closePanel: boolean): void;
 	/** Mode-specific system prompt, with the book title + source quote folded in. */
 	buildAiSystemPrompt(saved: SavedHighlight): string;
+	/** Plain text of the open document, one entry per page, for the reading
+	 *  context. Hosts that can't extract text leave this out. */
+	documentPages?(): Promise<string[]>;
 	/** Persist / restore the active tab for the current book. */
 	persistTab(tab: PaneTab): void;
 	restoreTab(): PaneTab | undefined;
@@ -417,6 +421,19 @@ export class HighlightsPane extends Component {
 	}
 
 	private get app(): App { return this.host.app; }
+
+	/** The mode prompt, prefixed with the reading context (profile, document
+	 *  text, reading list, companion note) when any of it is configured. */
+	private async systemPromptFor(saved: SavedHighlight): Promise<string> {
+		const settings = this.host.settings();
+		const context = await buildReadingContext(this.app, settings, {
+			companion: this.host.companionDoc(),
+			pages: settings.includeDocumentText && this.host.documentPages ? await this.host.documentPages() : null,
+			focusPage: saved.pdfPage,
+		});
+		const prompt = this.host.buildAiSystemPrompt(saved);
+		return context ? `${context}\n\n---\n\n${prompt}` : prompt;
+	}
 	private get saved(): SavedHighlight[] { return this.host.savedHighlights(); }
 
 	/** True while the panel is slid in. */
@@ -1532,7 +1549,7 @@ export class HighlightsPane extends Component {
 		try {
 			const res = await chat(provider, model, {
 				messages,
-				systemPrompt: this.host.buildAiSystemPrompt(saved),
+				systemPrompt: await this.systemPromptFor(saved),
 				...tokenBudget(saved.mode),
 				stream: useStreaming,
 				signal: abort.signal,
