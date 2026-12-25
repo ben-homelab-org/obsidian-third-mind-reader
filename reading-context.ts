@@ -15,6 +15,10 @@ export interface ReadingContextSettings {
 	/** Character budget for the document text. Longer documents are cut to a
 	 *  window of whole pages around the selection. */
 	maxDocumentChars: number;
+	/** Attach an image of the selected passage's page, so the model can read
+	 *  equations, figures and tables the text layer flattens. Needs a
+	 *  vision-capable model. */
+	sendPageImage: boolean;
 }
 
 export const DEFAULT_READING_CONTEXT: ReadingContextSettings = {
@@ -22,6 +26,7 @@ export const DEFAULT_READING_CONTEXT: ReadingContextSettings = {
 	readingListFolder: "",
 	includeDocumentText: false,
 	maxDocumentChars: 160_000,
+	sendPageImage: false,
 };
 
 /** The slice of pdf.js's `PDFDocumentProxy` text extraction needs. */
@@ -29,7 +34,26 @@ export interface PdfTextSource {
 	numPages: number;
 	getPage(n: number): Promise<{
 		getTextContent(): Promise<{ items: Array<{ str?: string; hasEOL?: boolean }> }>;
+		getViewport(opts: { scale: number }): { width: number; height: number };
+		render(opts: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }): { promise: Promise<void> };
 	}>;
+}
+
+/** Width the page image is rendered at. Enough for subscripts to stay legible
+ *  (~1.1k image tokens on Qwen-VL-style models). */
+const PAGE_IMAGE_WIDTH = 1000;
+
+/** One page rendered to a PNG data URL. */
+export async function renderPdfPage(doc: PdfTextSource, n: number): Promise<string> {
+	const page = await doc.getPage(n);
+	const viewport = page.getViewport({ scale: PAGE_IMAGE_WIDTH / page.getViewport({ scale: 1 }).width });
+	const canvas = document.createElement("canvas");
+	canvas.width = Math.ceil(viewport.width);
+	canvas.height = Math.ceil(viewport.height);
+	const ctx = canvas.getContext("2d");
+	if (!ctx) throw new Error("Canvas 2D context unavailable");
+	await page.render({ canvasContext: ctx, viewport }).promise;
+	return canvas.toDataURL("image/png");
 }
 
 /** Plain text of every page, index 0 = page 1. */

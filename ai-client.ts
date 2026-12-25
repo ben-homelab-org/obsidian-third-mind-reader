@@ -29,6 +29,9 @@ export interface ChatMessage {
 export interface ChatRequest {
 	messages: ChatMessage[];
 	systemPrompt?: string;
+	/** PNG data URLs attached to the first user message, so the prefix a
+	 *  server caches stays the same across follow-up turns. */
+	images?: string[];
 	/** Ceiling on the **answer**, not on the whole generation. Transports that
 	 *  bill hidden reasoning to the same budget add `reasoningTokens` on top, so
 	 *  a caller asking for 512 always gets 512 tokens of prose to spend. */
@@ -54,6 +57,23 @@ export interface ChatRequest {
 	/** Abort an in-flight streamed request (e.g. the conversation was closed or
 	 *  the reader navigated away). */
 	signal?: AbortSignal;
+}
+
+/** Messages in wire format, with `images` added to the first user message as
+ *  content parts in the provider's image shape. */
+function wireMessages(
+	messages: ChatMessage[],
+	images: string[] | undefined,
+	style: "openai" | "anthropic",
+): Array<{ role: ChatRole; content: unknown }> {
+	const first = images?.length ? messages.findIndex((m) => m.role === "user") : -1;
+	return messages.map((m, i) => {
+		if (i !== first || !images) return { role: m.role, content: m.content };
+		const parts = images.map((url) => style === "openai"
+			? { type: "image_url", image_url: { url } }
+			: { type: "image", source: { type: "base64", media_type: "image/png", data: url.replace(/^data:image\/png;base64,/, "") } });
+		return { role: m.role, content: [{ type: "text", text: m.content }, ...parts] };
+	});
 }
 
 export interface ChatResponse {
@@ -272,10 +292,10 @@ async function chatAnthropic(
 		// content goes in the top-level `system` field. Callers shouldn't
 		// route a `system`-roled message in `messages`, but if they do we
 		// downgrade to user rather than 400.
-		messages: req.messages.map(m => ({
-			role: m.role === "system" ? "user" : m.role,
+		messages: wireMessages(req.messages.map(m => ({
+			role: m.role === "system" ? "user" as const : m.role,
 			content: m.content,
-		})),
+		})), req.images, "anthropic"),
 	};
 	if (req.systemPrompt) body.system = req.systemPrompt;
 
@@ -330,7 +350,7 @@ async function chatOpenAILike(
 	if (req.systemPrompt) messages.unshift({ role: "system", content: req.systemPrompt });
 	const body: Record<string, unknown> = {
 		model,
-		messages: messages.map(m => ({ role: m.role, content: m.content })),
+		messages: wireMessages(messages, req.images, "openai"),
 	};
 	applyTokenBudget(req, body);
 
@@ -385,7 +405,7 @@ async function chatOpenAILikeStreaming(
 	if (req.systemPrompt) messages.unshift({ role: "system", content: req.systemPrompt });
 	const body: Record<string, unknown> = {
 		model,
-		messages: messages.map(m => ({ role: m.role, content: m.content })),
+		messages: wireMessages(messages, req.images, "openai"),
 		stream: true,
 	};
 	applyTokenBudget(req, body);

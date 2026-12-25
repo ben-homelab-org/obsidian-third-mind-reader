@@ -6605,6 +6605,7 @@ class TmrSettingTab extends PluginSettingTab {
 			case "deferAiToDesktop":
 			case "translucent3c":
 			case "includeDocumentText":
+			case "sendPageImage":
 			case "learnerProfilePath":
 			case "readingListFolder":
 			case "maxDocumentChars":
@@ -6643,6 +6644,7 @@ class TmrSettingTab extends PluginSettingTab {
 			case "deferAiToDesktop":
 			case "translucent3c":
 			case "includeDocumentText":
+			case "sendPageImage":
 				settings[key] = value === true;
 				break;
 			case "learnerProfilePath":
@@ -6750,6 +6752,12 @@ class TmrSettingTab extends PluginSettingTab {
 							name: "Document text budget",
 							desc: "Maximum characters of document text per question (about four per token).",
 							control: { type: "number", key: "maxDocumentChars", min: 1000 },
+						},
+						{
+							name: "Send the page as an image",
+							desc: "Attach an image of the selected passage's page, so the model can read equations, "
+								+ "figures and tables that the text layer flattens. Needs a vision-capable model.",
+							control: { type: "toggle", key: "sendPageImage" },
 						},
 						{
 							name: "Learner profile",

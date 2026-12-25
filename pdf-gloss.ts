@@ -12,7 +12,7 @@
  *  gloss", never to a broken PDF.
  */
 
-import { extractPdfPages, type PdfTextSource } from "./reading-context";
+import { extractPdfPages, renderPdfPage, type PdfTextSource } from "./reading-context";
 import { App, Component, Notice, Platform, TAbstractFile, TFile, View, loadPdfJs, setIcon, setTooltip } from "obsidian";
 import {
 	ANCHOR_PREFIX_LEN,
@@ -614,6 +614,10 @@ export class PdfGlossController extends Component {
 			buildAiSystemPrompt: (saved) =>
 				buildGlossSystemPrompt(this.settings(), this.child.file?.basename ?? "this document", saved),
 			documentPages: () => this.documentPages(),
+			pageImage: (page) => {
+				const doc = this.child.pdfViewer.pdfViewer?.pdfDocument;
+				return doc ? renderPdfPage(doc, page) : Promise.reject(new Error("PDF is not loaded yet"));
+			},
 			persistTab: (tab) => {
 				const path = this.child.file?.path;
 				if (!path) return;

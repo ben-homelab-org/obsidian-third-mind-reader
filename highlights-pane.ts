@@ -254,6 +254,8 @@ export interface HighlightsPaneHost {
 	/** Plain text of the open document, one entry per page, for the reading
 	 *  context. Hosts that can't extract text leave this out. */
 	documentPages?(): Promise<string[]>;
+	/** A page of the open document as a PNG data URL. */
+	pageImage?(page: number): Promise<string>;
 	/** Persist / restore the active tab for the current book. */
 	persistTab(tab: PaneTab): void;
 	restoreTab(): PaneTab | undefined;
@@ -1550,6 +1552,9 @@ export class HighlightsPane extends Component {
 			const res = await chat(provider, model, {
 				messages,
 				systemPrompt: await this.systemPromptFor(saved),
+				images: this.host.settings().sendPageImage && saved.pdfPage && this.host.pageImage
+					? [await this.host.pageImage(saved.pdfPage)]
+					: undefined,
 				...tokenBudget(saved.mode),
 				stream: useStreaming,
 				signal: abort.signal,
