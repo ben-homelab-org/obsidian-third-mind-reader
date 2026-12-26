@@ -2621,6 +2621,14 @@ body.theme-light .tmr-root:not([data-tmr-theme]) .tmr-pane-hdr-btn {
 	max-height: 60vh;
 	overflow: hidden;
 }
+.tmr-annotation-preview-actionable .tmr-annotation-preview-body {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.tmr-annotation-preview-hint {
+	color: var(--muted-foreground, #8c8787);
+	font-size: 12px;
+}
 .tmr-annotation-preview-body > :first-child { margin-top: 0; }
 .tmr-annotation-preview-body > :last-child { margin-bottom: 0; }
 .tmr-annotation-preview-body p { margin: 0 0 0.5em; }
@@ -3470,6 +3478,13 @@ body.is-mobile .tmr-highlights-item-delete::after {
 
 .tmr-highlights-backdrop.tmr-highlights-backdrop-visible {
 	display: block;
+}
+
+/* In a PDF the pane sits beside the page rather than over it: the page stays
+   scrollable while it's open, and the pane closes from its own × or the
+   toolbar button. */
+.tmr-pdf-pane-host .tmr-highlights-backdrop {
+	pointer-events: none;
 }
 
 /* ── Highlights Pane: tab bar + Conversations list ─────────────────────────── */

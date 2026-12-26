@@ -686,6 +686,12 @@ export class AnnotationPreview extends Component {
 				text: emptyText,
 			});
 		}
+		// On touch the preview is the way into the conversation: it scrolls, and
+		// a tap on it opens the full answer in the pane.
+		if (Platform.isMobile && GLOSS_AI_MODES.has(saved.mode) && isComplete) {
+			el.createDiv({ cls: "tmr-annotation-preview-hint", text: "Tap for the full answer" });
+			actionable = true;
+		}
 		// Pointer-transparent by default so a preview never eats a click meant
 		// for the page; only one with something to click needs to catch it.
 		el.toggleClass("tmr-annotation-preview-actionable", actionable);
