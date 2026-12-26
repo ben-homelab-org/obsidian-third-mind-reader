@@ -162,6 +162,10 @@ Building this has given me a new appreciation for how professionals write softwa
 
 I'm not looking for external contributions at the moment, but I'd encourage you to **fork it and make the reader yours**. Suggestions and bug reports are welcome via issues, or the feedback button in the plugin settings.
 
+### End-to-end tests
+
+`npm run test:e2e` builds the plugin and runs it in a real Obsidian inside Docker (via testcontainers), on desktop and with Obsidian's mobile emulation, against a fake OpenAI-compatible model. It checks that answers render their maths, diagrams and tables, that the page stays scrollable beside the pane, and what context a question sends. It needs Docker; the first run builds the image. iOS WebKit is not covered.
+
 If you're feeling generous, you can send me a little tip here:
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/M7I223W2ID)
