@@ -139,7 +139,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function waitForApp(page, extra = () => true) {
 	for (const deadline = Date.now() + 60_000; ; await sleep(250)) {
 		const ready = await page
-			.evaluate((cond) => !!window.app?.workspace?.layoutReady && (0, eval)(cond)(), `(${extra})`)
+			.evaluate(`() => !!window.app?.workspace?.layoutReady && (${extra})()`)
 			.catch(() => false);
 		if (ready) return;
 		if (Date.now() > deadline) throw new Error("Obsidian never became ready");
