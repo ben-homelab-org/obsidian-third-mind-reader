@@ -435,7 +435,7 @@ export class PdfGlossController extends Component {
 			onDismiss: () => this.dismiss(),
 		});
 		this.addChild(this.surface);
-		this.preview = new AnnotationPreview(this.settings, (idx) => this.beginAddNote(idx));
+		this.preview = new AnnotationPreview(this.app, this.settings, (idx) => this.beginAddNote(idx));
 		this.addChild(this.preview);
 		this.mountPane();
 

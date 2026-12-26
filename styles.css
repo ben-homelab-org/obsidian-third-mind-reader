@@ -2617,9 +2617,14 @@ body.theme-light .tmr-root:not([data-tmr-theme]) .tmr-pane-hdr-btn {
 .tmr-annotation-preview[data-gloss-mode="emphasise"] .tmr-annotation-preview-mode { color: var(--tmr-c-emphasise); }
 
 .tmr-annotation-preview-body {
-	white-space: pre-wrap;
 	word-wrap: break-word;
+	max-height: 60vh;
+	overflow: hidden;
 }
+.tmr-annotation-preview-body > :first-child { margin-top: 0; }
+.tmr-annotation-preview-body > :last-child { margin-bottom: 0; }
+.tmr-annotation-preview-body p { margin: 0 0 0.5em; }
+.tmr-annotation-preview-body .mermaid svg { max-width: 100%; height: auto; }
 
 .tmr-annotation-preview-empty {
 	color: var(--muted-foreground, #8c8787);

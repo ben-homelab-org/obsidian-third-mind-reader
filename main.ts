@@ -969,6 +969,7 @@ export class ReaderView extends ItemView {
 		});
 		this.addChild(this.glossSurface);
 		this.annotationPreview = new AnnotationPreview(
+			this.app,
 			() => this.plugin.settings,
 			(idx) => this.beginAddNote(idx),
 		);

@@ -8,14 +8,15 @@
 import {
 	App,
 	Component,
+	MarkdownRenderer,
 	Platform,
 	TFile,
 	AbstractInputSuggest,
 	prepareFuzzySearch,
-	sanitizeHTMLToDom,
 	setIcon,
 } from "obsidian";
 import { companionDocPath, findCompanionDoc } from "./library-scan";
+import { leadingBlocks } from "./markdown-blocks";
 import { type NoteSection, insertCallout } from "./note-layout";
 
 // ─── Modes ───────────────────────────────────────────────────────────────────
@@ -565,23 +566,8 @@ export function calloutHeader(quote: string, ...rest: string[]): string {
 // ─── Annotation preview floater ──────────────────────────────────────────────
 
 /** Character budget for the hover preview body, matching the reader's
- *  footnote-tooltip cap so both floaters clip at the same length. */
+ *  footnote-tooltip cap. The cut falls on a markdown block boundary. */
 const PREVIEW_MAX_CHARS = 900;
-
-/** Render inline markdown (bold, italic, code) into `el` synchronously.
- *  HTML-escapes the text first so this is safe for untrusted content.
- *  Handles: **bold**, *italic*, ***bold-italic***, `code`. */
-function setInlineMarkdown(el: HTMLElement, text: string): void {
-	const esc = text
-		.replace(/&/g, "&amp;").replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-	el.empty();
-	el.appendChild(sanitizeHTMLToDom(esc
-		.replace(/\*\*\*(.+?)\*\*\*/g, "<strong><em>$1</em></strong>")
-		.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-		.replace(/\*(.+?)\*/g, "<em>$1</em>")
-		.replace(/`([^`]+)`/g, "<code>$1</code>")));
-}
 
 /** Strip footnote markers and definitions from an AI turn for preview display. */
 function stripFootnotes(content: string): string {
@@ -595,10 +581,14 @@ function stripFootnotes(content: string): string {
 export class AnnotationPreview extends Component {
 	private el: HTMLElement | null = null;
 	private idx = -1;
+	private renderOwner: Component | null = null;
+	private lastX = 0;
+	private lastY = 0;
 
 	/** `onAddNote` backs the touch preview's "+ Add a note" line. On desktop the
 	 *  highlight itself is the click target, so the preview only says so. */
 	constructor(
+		private app: App,
 		private settings: () => GlossHostSettings,
 		private onAddNote?: (idx: number) => void,
 	) {
@@ -662,34 +652,17 @@ export class AnnotationPreview extends Component {
 		el.createDiv({ cls: "tmr-annotation-preview-mode",
 			text: saved.mode[0].toUpperCase() + saved.mode.slice(1) });
 
-		const CHARS = PREVIEW_MAX_CHARS;
-		let body: string;
 		const isComplete = saved.aiState === "complete";
-
+		let body: string;
 		if ((saved.mode === "exclaim" || saved.mode === "enquiry") && isComplete && saved.turns.length > 0) {
-			// Conversation view: interleave You/AI turns until the char budget runs out.
-			const parts: string[] = [];
-			let used = 0;
-			for (const turn of saved.turns) {
-				const prefix = turn.role === "user" ? "You: " : `${replyLabel(turn)}: `;
-				const content = stripFootnotes(turn.content);
-				const sep = parts.length > 0 ? 2 : 0; // "\n\n" between turns
-				const available = CHARS - used - sep;
-				if (available <= 15) break;
-				if (prefix.length + content.length <= available) {
-					parts.push(prefix + content);
-					used += sep + prefix.length + content.length;
-				} else {
-					parts.push((prefix + content.slice(0, available - prefix.length)).trimEnd() + "…");
-					break;
-				}
-			}
-			body = parts.join("\n\n");
+			// Conversation view: the user's turns as labelled lines, the replies as markdown.
+			body = saved.turns
+				.map((turn) => turn.role === "user" ? `**You:** ${turn.content.trim()}` : stripFootnotes(turn.content))
+				.join("\n\n");
 		} else if (saved.mode === "explain" && isComplete) {
 			// Explain: show the first AI response only.
 			const first = saved.turns.find((t) => t.role === "assistant");
 			body = first ? stripFootnotes(first.content) : "";
-			if (body.length > CHARS) body = body.slice(0, CHARS).trimEnd() + "…";
 		} else {
 			// Examine, Emphasise, or any mode with a pending/error AI state: show the user's note.
 			body = saved.userText.trim();
@@ -697,7 +670,7 @@ export class AnnotationPreview extends Component {
 
 		let actionable = false;
 		if (body.length > 0) {
-			setInlineMarkdown(el.createDiv({ cls: "tmr-annotation-preview-body" }), body);
+			this.renderBody(el.createDiv({ cls: "tmr-annotation-preview-body markdown-rendered" }), body);
 		} else if (this.onAddNote && saved.mode === "emphasise" && Platform.isMobile) {
 			// Styled by the Annotations row's own class — same action, same look.
 			el.createDiv({ cls: "tmr-highlights-item-add-note", text: "+ Add a note" });
@@ -720,7 +693,22 @@ export class AnnotationPreview extends Component {
 		el.removeClass("tmr-hidden");
 	}
 
+	/** Render `body` as markdown (math, tables, diagrams), cut at a block
+	 *  boundary. Each populate gets a fresh child component so the renderer's
+	 *  children are released when the preview moves to another highlight. */
+	private renderBody(target: HTMLElement, body: string): void {
+		if (this.renderOwner) this.removeChild(this.renderOwner);
+		const owner = this.addChild(new Component());
+		this.renderOwner = owner;
+		const { text, truncated } = leadingBlocks(body, PREVIEW_MAX_CHARS);
+		void MarkdownRenderer.render(this.app, truncated ? `${text}\n\n…` : text, target, "", owner)
+			// The rendered box is taller than the empty one: re-clamp it to the viewport.
+			.then(() => { if (this.renderOwner === owner) this.position(this.lastX, this.lastY); });
+	}
+
 	private position(clientX: number, clientY: number): void {
+		this.lastX = clientX;
+		this.lastY = clientY;
 		const el = this.el;
 		if (!el) return;
 		const rect = el.getBoundingClientRect();
